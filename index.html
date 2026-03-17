@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Dalmuti: Wide Legacy</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Noto+Serif+KR:wght@400;700&display=swap');
+        
+        :root { 
+            --gold: #d4af37; --gold-l: #f9e4b7; --dark: #0a0c10; 
+            --panel: rgba(22, 26, 32, 0.8); --accent: #e74c3c; --table: #143324;
+            --safe-area-left: env(safe-area-inset-left);
+            --safe-area-right: env(safe-area-inset-right);
+        }
+
+        /* [기본 레이아웃 - 가로 모드 최적화] */
+        * { box-sizing: border-box; outline: none; -webkit-tap-highlight-color: transparent; }
+        body { 
+            margin: 0; padding: 0; background: var(--dark); color: #eee; 
+            font-family: 'Noto Serif KR', serif; display: flex; height: 100vh; width: 100vw; overflow: hidden; 
+        }
+
+        /* [배경 및 심미적 요소] */
+        #bg-canvas {
+            position: fixed; inset: 0;
+            background: radial-gradient(circle at center, #1a4230 0%, #05070a 100%);
+            z-index: -1;
+        }
+
+        /* [메인 컨테이너 분할] */
+        #sidebar-left { 
+            width: 20%; min-width: 180px; background: rgba(0,0,0,0.5); 
+            border-right: 1px solid rgba(212,175,55,0.2); display: flex; flex-direction: column;
+            padding-left: var(--safe-area-left);
+        }
+
+        #arena-center { 
+            flex: 1; display: flex; flex-direction: column; position: relative;
+        }
+
+        #sidebar-right { 
+            width: 22%; min-width: 220px; background: rgba(0,0,0,0.5); 
+            border-left: 1px solid rgba(212,175,55,0.2); display: flex; flex-direction: column;
+            padding-right: var(--safe-area-right);
+        }
+
+        /* [로그 영역 - 채팅 제거 버전] */
+        .log-header { 
+            font-family: 'Cinzel'; padding: 15px; color: var(--gold); 
+            font-size: 0.8rem; text-align: center; border-bottom: 1px solid #333; letter-spacing: 2px;
+        }
+        #game-log { 
+            flex: 1; padding: 10px; overflow-y: auto; font-size: 0.75rem; color: #bbb; line-height: 1.8;
+            scrollbar-width: none;
+        }
+        #game-log::-webkit-scrollbar { display: none; }
+
+        /* [플레이어 상태창] */
+        .player-list { flex: 1; padding: 10px; overflow-y: auto; }
+        .p-card {
+            padding: 10px; margin-bottom: 8px; border-radius: 8px; background: rgba(255,255,255,0.05);
+            display: flex; justify-content: space-between; align-items: center; border-left: 3px solid transparent;
+            transition: 0.3s;
+        }
+        .p-card.active { border-left-color: var(--gold); background: rgba(212,175,55,0.1); }
+        .p-name { font-size: 0.85rem; font-weight: bold; }
+        .p-rank { font-size: 0.7rem; color: var(--gold); }
+
+        /* [중앙 아레나: 테이블] */
+        .table-wrapper {
+            flex: 1; display: flex; align-items: center; justify-content: center; position: relative;
+        }
+        .main-table {
+            width: 70vh; height: 70vh; max-width: 80%; max-height: 80%;
+            border: 15px solid #2a1a10; border-radius: 50%; background: var(--table);
+            box-shadow: inset 0 0 50px #000, 0 20px 50px rgba(0,0,0,0.5);
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        /* [하단 카드 독] */
+        #hand-container {
+            height: 140px; background: rgba(0,0,0,0.8); display: flex; align-items: center;
+            padding: 0 20px; position: relative; border-top: 1px solid #333;
+        }
+        #hand {
+            display: flex; gap: -30px; /* 카드 겹침 효과 */
+            overflow-x: auto; padding: 20px 50px; scrollbar-width: none;
+        }
+        #hand::-webkit-scrollbar { display: none; }
+
+        .card {
+            min-width: 70px; height: 100px; background: #fff; color: #000; border-radius: 6px;
+            flex-shrink: 0; margin-left: -35px; transition: 0.2s; position: relative;
+            display: flex; flex-direction: column; justify-content: space-between; padding: 5px;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.3); font-weight: 900;
+        }
+        .card:first-child { margin-left: 0; }
+        .card.selected { transform: translateY(-25px); border: 3px solid var(--gold); z-index: 100; }
+        .card .v { font-size: 1.1rem; font-family: 'Cinzel'; }
+        .card .t { font-size: 0.5rem; text-align: center; color: var(--accent); }
+
+        /* [액션 버튼] */
+        .action-bar {
+            position: absolute; top: -50px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 15px; z-index: 200;
+        }
+        .btn {
+            padding: 10px 25px; border-radius: 20px; border: none; font-family: 'Cinzel';
+            font-weight: bold; font-size: 0.9rem; cursor: pointer; transition: 0.2s;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+        }
+        .btn-play { background: var(--gold); color: #000; }
+        .btn-pass { background: #333; color: #fff; }
+        .btn-rev { background: #c0392b; color: #fff; }
+
+        /* [로비 및 모달] */
+        .overlay { 
+            position: fixed; inset: 0; background: rgba(0,0,0,0.9); 
+            z-index: 1000; display: flex; align-items: center; justify-content: center; 
+            backdrop-filter: blur(10px);
+        }
+        .modal { 
+            background: #111; padding: 30px; border: 2px solid var(--gold); border-radius: 20px;
+            width: 80%; max-width: 500px; text-align: center;
+        }
+        input { 
+            width: 100%; padding: 12px; margin: 10px 0; background: #000; border: 1px solid #444; 
+            color: #fff; border-radius: 8px; text-align: center;
+        }
+
+        /* 아이패드 전용 최적화 */
+        @media (min-width: 1024px) {
+            .card { min-width: 90px; height: 130px; margin-left: -40px; }
+            .p-name { font-size: 1rem; }
+            .log-header { font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="bg-canvas"></div>
+
+    <div id="lobby-screen" class="overlay">
+        <div class="modal">
+            <h1 style="font-family:'Cinzel'; color:var(--gold); font-size:2.5rem; margin-top:0;">DALMUTI</h1>
+            <input type="text" id="nick-input" placeholder="성함을 입력하세요">
+            <input type="password" id="admin-input" placeholder="관리자 코드 (00123)">
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-play" style="flex:1" onclick="reloadRooms()">목록 갱신</button>
+                <button class="btn btn-pass" style="flex:1" onclick="startNpcGame()">AI 모드</button>
+            </div>
+            <div id="room-list" style="margin:15px 0; max-height:150px; overflow-y:auto; background:#050505; border-radius:10px;"></div>
+            <button class="btn btn-play" style="width:100%" onclick="openCreate()">새 영토 확장</button>
+        </div>
+    </div>
+
+    <div id="create-screen" class="overlay" style="display:none;">
+        <div class="modal">
+            <h2 style="font-family:'Cinzel'; color:var(--gold);">NEW EMPIRE</h2>
+            <input type="text" id="new-title" placeholder="방 제목">
+            <input type="password" id="new-pass" placeholder="비밀번호">
+            <button class="btn btn-play" onclick="finalizeCreate()">선포하기</button>
+            <button class="btn btn-pass" onclick="this.parentElement.parentElement.style.display='none'">취소</button>
+        </div>
+    </div>
+
+    <div id="sidebar-left">
+        <div class="log-header">HIERARCHY</div>
+        <div id="p-list" class="player-list"></div>
+        <div style="padding:10px;">
+            <button class="btn btn-pass" style="width:100%; font-size:0.7rem;" onclick="location.reload()">EXIT</button>
+        </div>
+    </div>
+
+    <main id="arena-center">
+        <div id="turn-display" style="text-align:center; padding:10px; font-family:'Cinzel'; color:var(--gold); letter-spacing:2px; font-size:0.8rem;">
+            WAITING FOR GAME...
+        </div>
+        
+        <div class="table-wrapper">
+            <div id="host-zone" style="position:absolute; top:20px; display:none;">
+                <button class="btn btn-play" onclick="startGameEngine()">GAME START</button>
+            </div>
+            <div class="main-table">
+                <div id="table-cards" style="display:flex; gap:10px;"></div>
+            </div>
+        </div>
+
+        <div id="hand-container">
+            <div id="action-bar" class="action-bar" style="display:none;">
+                <button id="rev-btn" class="btn btn-rev" style="display:none;" onclick="execRev()">REVOLUTION</button>
+                <button class="btn btn-play" onclick="playCards()">PLAY</button>
+                <button class="btn btn-pass" onclick="passTurn()">PASS</button>
+            </div>
+            <div id="hand"></div>
+        </div>
+    </main>
+
+    <div id="sidebar-right">
+        <div class="log-header">CHRONICLES</div>
+        <div id="game-log"></div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCmoc8BJt81KTfni_hA6FO8w9s_B5yTidc",
+            databaseURL: "https://gamee-10378-default-rtdb.firebaseio.com",
+            projectId: "gamee-10378"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        const RANKS = ["", "DALMUTI", "L-DALMUTI", "ABBOT", "PRIOR", "KNIGHT", "SQUIRE", "MERCHANT", "YEOMAN", "SHEPHERD", "COOK", "MASON", "SEAMSTRESS", "PEASANT"];
+        const MASTER = "00123";
+
+        let myId = 'm_' + Math.random().toString(36).substr(2, 7);
+        let myName = "", currentRoom = null, isHost = false, selectedIdx = [], state = {}, isNpc = false;
+
+        // [방 관리]
+        function reloadRooms() {
+            db.ref('rooms').once('value', snap => {
+                const box = document.getElementById('room-list');
+                box.innerHTML = '';
+                const rooms = snap.val();
+                if(!rooms) { box.innerHTML = '<p style="font-size:0.7rem; color:#555; padding:10px;">영토가 없습니다.</p>'; return; }
+                Object.keys(rooms).forEach(id => {
+                    const r = rooms[id];
+                    const d = document.createElement('div');
+                    d.style.padding = '10px; border-bottom:1px solid #222; cursor:pointer; font-size:0.8rem;';
+                    d.innerHTML = `🏰 ${r.title} (${Object.keys(r.players).length}명)`;
+                    d.onclick = () => joinRoom(id, r.password);
+                    box.appendChild(d);
+                });
+            });
+        }
+        reloadRooms();
+
+        function openCreate() {
+            if(document.getElementById('admin-input').value !== MASTER) return alert("권한이 없습니다.");
+            if(!document.getElementById('nick-input').value) return alert("이름을 입력하세요.");
+            document.getElementById('create-screen').style.display = 'flex';
+        }
+
+        function finalizeCreate() {
+            const t = document.getElementById('new-title').value;
+            const p = document.getElementById('new-pass').value;
+            if(!t || !p) return;
+            myName = document.getElementById('nick-input').value;
+            currentRoom = 'r_' + Date.now();
+            isHost = true;
+            db.ref('rooms/' + currentRoom).set({
+                host: myId, title: t, password: p, status: 'waiting',
+                players: { [myId]: { name: myName, cards: [], rank: 1 } },
+                turnOrder: [myId], turnIndex: 0, tableCards: [], lastMove: { val: 14, count: 0, owner: "" }, passCount: 0, revTrigger: false
+            }).then(enterGame);
+        }
+
+        function joinRoom(id, pw) {
+            const inputPw = prompt("비밀번호");
+            if(inputPw !== pw) return alert("틀렸습니다.");
+            myName = document.getElementById('nick-input').value;
+            currentRoom = id;
+            db.ref(`rooms/${id}/players/${myId}`).set({ name: myName, cards: [], rank: 99 });
+            db.ref(`rooms/${id}/turnOrder`).once('value', s => {
+                let o = s.val() || []; o.push(myId);
+                db.ref(`rooms/${id}/turnOrder`).set(o);
+            });
+            enterGame();
+        }
+
+        // [게임 엔진]
+        function startGameEngine() {
+            let d = [];
+            for(let i=1; i<=12; i++) { for(let j=0; j<i; j++) d.push(i); }
+            d.push(13, 13); d.sort(() => Math.random() - 0.5);
+
+            let ids = state.turnOrder;
+            ids.forEach(id => state.players[id].cards = []);
+            let ptr = 0;
+            while(d.length > 0) { state.players[ids[ptr % ids.length]].cards.push(d.pop()); ptr++; }
+
+            // 세금 로직
+            if(!state.revTrigger && state.status !== 'waiting') {
+                const dal = ids[0], pea = ids[ids.length-1];
+                state.players[dal].cards.sort((a,b)=>b-a);
+                state.players[pea].cards.sort((a,b)=>a-b);
+                const tax = state.players[pea].cards.splice(0,2);
+                const gift = state.players[dal].cards.splice(0,2);
+                state.players[dal].cards.push(...tax);
+                state.players[pea].cards.push(...gift);
+                addLog("SYSTEM", "TAXATION COMPLETED", "color:var(--gold)");
+            }
+
+            state.status = 'playing'; state.turnIndex = 0; state.tableCards = [];
+            state.lastMove = { val: 14, count: 0, owner: "" }; state.passCount = 0; state.revTrigger = false;
+            sync();
+        }
+
+        // [UI 렌더링]
+        function render() {
+            const order = state.turnOrder || [];
+            const pBox = document.getElementById('p-list');
+            pBox.innerHTML = '';
+            order.forEach((id, i) => {
+                const p = state.players[id];
+                pBox.innerHTML += `
+                    <div class="p-card ${state.turnIndex===i?'active':''}">
+                        <div class="p-name">${p.name}</div>
+                        <div class="p-rank">${RANKS[i+1]}<br><small>${p.cards.length}P</small></div>
+                    </div>`;
+            });
+
+            const hand = document.getElementById('hand');
+            hand.innerHTML = '';
+            const myCards = (state.players[myId]?.cards || []).sort((a,b)=>a-b);
+            myCards.forEach((v, i) => {
+                const c = document.createElement('div');
+                c.className = `card ${selectedIdx.includes(i)?'selected':''}`;
+                c.innerHTML = `<div class="v">${v===13?'J':v}</div><div class="t">${RANKS[v]}</div>`;
+                c.onclick = () => {
+                    if(order[state.turnIndex] !== myId) return;
+                    if(selectedIdx.length > 0) {
+                        let base = 13;
+                        for(let idx of selectedIdx) if(myCards[idx] !== 13) base = myCards[idx];
+                        if(v !== base && v !== 13 && base !== 13) selectedIdx = [];
+                    }
+                    const pos = selectedIdx.indexOf(i);
+                    if(pos > -1) selectedIdx.splice(pos, 1); else selectedIdx.push(i);
+                    render();
+                };
+                hand.appendChild(c);
+            });
+
+            const tBox = document.getElementById('table-cards');
+            tBox.innerHTML = '';
+            (state.tableCards || []).forEach(v => {
+                tBox.innerHTML += `<div class="card" style="margin:0; transform:none;"><div class="v">${v===13?'J':v}</div><div class="t">${RANKS[v]}</div></div>`;
+            });
+
+            const myTurn = order[state.turnIndex] === myId;
+            document.getElementById('action-bar').style.display = (myTurn && state.status==='playing') ? 'flex' : 'none';
+            document.getElementById('rev-btn').style.display = (myCards.filter(x=>x===13).length===2) ? 'block' : 'none';
+            document.getElementById('host-zone').style.display = (isHost && state.status!=='playing') ? 'block' : 'none';
+            document.getElementById('turn-display').innerText = myTurn ? "★ YOUR TURN ★" : `${state.players[order[state.turnIndex]]?.name}'S TURN...`;
+
+            if(isNpc && !myTurn && state.status==='playing') setTimeout(npcMove, 1000);
+        }
+
+        // [플레이 로직]
+        function playCards() {
+            const h = state.players[myId].cards.sort((a,b)=>a-b);
+            if(selectedIdx.length === 0) return;
+            let v = 13;
+            for(let i of selectedIdx) if(h[i] !== 13) v = h[i];
+            const c = selectedIdx.length;
+
+            if(state.lastMove.owner === "" || (v < state.lastMove.val && c === state.lastMove.count)) {
+                addLog(myName, `PLAYED ${RANKS[v]} x${c}`);
+                selectedIdx.sort((a,b)=>b-a).forEach(i => h.splice(i, 1));
+                state.lastMove = { val: v, count: c, owner: myId };
+                state.tableCards = Array(c).fill(v);
+                state.passCount = 0; selectedIdx = [];
+                if(h.length === 0) { state.status = 'waiting'; addLog("WIN", `${myName} CLEARED!`); }
+                next();
+            } else alert("불가능한 패입니다.");
+        }
+
+        function passTurn() {
+            addLog(myName, "PASSED");
+            state.passCount++;
+            if(state.passCount >= state.turnOrder.length - 1) {
+                state.tableCards = []; state.lastMove = { val: 14, count: 0, owner: "" }; state.passCount = 0;
+            }
+            next();
+        }
+
+        function execRev() {
+            addLog("🔥 REV", "REVOLUTION!");
+            state.revTrigger = true; sync();
+        }
+
+        function npcMove() {
+            const nid = state.turnOrder[state.turnIndex];
+            const h = state.players[nid].cards.sort((a,b)=>a-b);
+            const l = state.lastMove;
+            let move = [];
+
+            if(l.owner === "") {
+                const target = h[h.length-1];
+                move = h.filter(x => x === target);
+            } else {
+                for(let v=1; v<l.val; v++) {
+                    const m = h.filter(x => x === v || x === 13);
+                    if(m.length >= l.count) { move = m.slice(0, l.count); break; }
+                }
+            }
+
+            if(move.length > 0) {
+                const v = move.find(x=>x!==13) || 13;
+                move.forEach(m => h.splice(h.indexOf(m), 1));
+                state.lastMove = { val: v, count: move.length, owner: nid };
+                state.tableCards = move; state.passCount = 0;
+                addLog(state.players[nid].name, `PLAYED ${RANKS[v]} x${move.length}`);
+                if(h.length === 0) state.status = 'waiting';
+            } else {
+                state.passCount++; addLog(state.players[nid].name, "PASS");
+                if(state.passCount >= state.turnOrder.length - 1) {
+                    state.tableCards = []; state.lastMove = { val: 14, count: 0, owner: "" }; state.passCount = 0;
+                }
+            }
+            next();
+        }
+
+        function addLog(u, m, s="") {
+            const l = document.getElementById('game-log');
+            l.innerHTML += `<div style="${s}">[${u}] ${m}</div>`;
+            l.scrollTop = l.scrollHeight;
+        }
+
+        function next() { state.turnIndex = (state.turnIndex+1)%state.turnOrder.length; sync(); }
+        function sync() { if(isNpc) render(); else db.ref('rooms/'+currentRoom).update(state); }
+        function enterGame() {
+            document.querySelectorAll('.overlay').forEach(e => e.style.display='none');
+            db.ref('rooms/'+currentRoom).on('value', s => {
+                state = s.val(); if(!state) return;
+                isHost = (state.host === myId); render();
+            });
+        }
+
+        function startNpcGame() {
+            myName = document.getElementById('nick-input').value || "LORD";
+            isNpc = true; isHost = true;
+            state = {
+                status: 'waiting',
+                players: {
+                    [myId]: { name: myName, cards: [], rank: 1 },
+                    'n1': { name: 'AI_ABBOT', cards: [], rank: 4 },
+                    'n2': { name: 'AI_SQUIRE', cards: [], rank: 6 },
+                    'n3': { name: 'AI_PEASANT', cards: [], rank: 13 }
+                },
+                turnOrder: [myId, 'n1', 'n2', 'n3'],
+                turnIndex: 0, tableCards: [], lastMove: { val: 14, count: 0, owner: "" }, passCount: 0, revTrigger: false
+            };
+            document.getElementById('lobby-screen').style.display='none';
+            render();
+        }
+    </script>
+</body>
+</html>
