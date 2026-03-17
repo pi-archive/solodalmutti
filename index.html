@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Dalmuti: Secure Wide</title>
+    <title>Dalmuti: Classic Trump</title>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
     <style>
@@ -98,16 +98,26 @@
         }
         #hand-slider::-webkit-scrollbar { display: none; }
 
+        /* [🃏 트럼프 카드 디자인 보강 🃏] */
         .game-card {
-            min-width: 80px; height: 115px; background: #fff; color: #000; border-radius: 8px;
+            min-width: 85px; height: 125px; background: #fff; color: #000; border-radius: 8px;
             flex-shrink: 0; margin-left: -40px; transition: 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
-            display: flex; flex-direction: column; justify-content: space-between; padding: 8px;
+            display: flex; flex-direction: column; justify-content: space-between; padding: 5px;
             box-shadow: 4px 0 15px rgba(0,0,0,0.4); font-weight: 900; position: relative;
+            border: 1px solid #ddd;
         }
         .game-card:first-child { margin-left: 0; }
-        .game-card.selected { transform: translateY(-35px) rotate(-2deg); border: 4px solid var(--gold); z-index: 100; box-shadow: 0 10px 30px var(--gold); }
-        .game-card .val { font-size: 1.4rem; font-family: 'Cinzel'; line-height: 1; }
-        .game-card .sub { font-size: 0.6rem; text-align: center; color: var(--accent); border-top: 1px solid #eee; }
+        /* 선택 시 트럼프 특유의 팝업 느낌 애니메이션 */
+        .game-card.selected { transform: translateY(-35px) rotate(-3deg); border: 4px solid var(--gold); z-index: 100; box-shadow: 0 10px 30px var(--gold); }
+        
+        /* 카드 내부 트럼프 레이아웃 (한글 이식) */
+        .card-trump-layout { border: 1px solid #eee; height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 2px; }
+        
+        .corner-info { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+        .corner-val { font-family: 'Cinzel'; font-size: 1.4rem; font-weight: 900; }
+        .corner-rank { font-family: 'Noto Serif KR'; font-size: 0.6rem; color: var(--accent); font-weight: 700; margin-top: -2px;}
+
+        .center-symbol { font-size: 2.2rem; text-align: center; opacity: 0.9; display: flex; justify-content: center; align-items: center; flex:1;}
 
         /* [컨트롤 버튼] */
         .btn-group {
@@ -139,9 +149,11 @@
 
         /* 패드 환경 최적화 */
         @media (min-width: 1024px) {
-            .game-card { min-width: 100px; height: 145px; margin-left: -50px; }
+            .game-card { min-width: 110px; height: 160px; margin-left: -55px; }
+            .corner-val { font-size: 1.8rem; }
             .p-info b { font-size: 1.1rem; }
             .area-header { font-size: 1.1rem; }
+            .center-symbol { font-size: 3rem; }
         }
     </style>
 </head>
@@ -212,15 +224,27 @@
     </aside>
 
     <script>
-        const config = {
-            apiKey: "AIzaSyCmoc8BJt81KTfni_hA6FO8w9s_B5yTidc",
-            databaseURL: "https://gamee-10378-default-rtdb.firebaseio.com",
-            projectId: "gamee-10378"
-        };
+        const config = { apiKey: "AIzaSyCmoc8BJt81KTfni_hA6FO8w9s_B5yTidc", databaseURL: "https://gamee-10378-default-rtdb.firebaseio.com", projectId: "gamee-10378" };
         firebase.initializeApp(config);
         const rtdb = firebase.database();
 
-        const RANK_NAMES = ["", "DALMUTI", "LESSER DALMUTI", "ABBOT", "PRIOR", "KNIGHT", "SQUIRE", "MERCHANT", "YEOMAN", "SHEPHERD", "COOK", "MASON", "SEAMSTRESS", "PEASANT"];
+        // 🃏 계급별 문양 및 한글 이름 완벽 이식 🃏
+        const RANK_DATA = [
+            {ko:"", sym:""},
+            {ko:"대달무티", sym:"👑"},
+            {ko:"소달무티", sym:"🎩"},
+            {ko:"대주교", sym:"⛪"},
+            {ko:"수도원장", sym:"📜"},
+            {ko:"기사", sym:"⚔️"},
+            {ko:"기사종자", sym:"🛡️"},
+            {ko:"상인", sym:"⚖️"},
+            {ko:"자영농", sym:"🌽"},
+            {ko:"양치기", sym:"🐑"},
+            {ko:"요리사", sym:"🍳"},
+            {ko:"석공", sym:"🧱"},
+            {ko:"재봉사", sym:"🧵"},
+            {ko:"농노", sym:"🌾"}
+        ];
         const ACCESS_KEY = "00123";
 
         let myUID = 'u_' + Math.random().toString(36).substr(2, 8);
@@ -229,104 +253,100 @@
         // [방 관리 로직]
         function refreshLobby() {
             rtdb.ref('rooms').once('value', snap => {
-                const box = document.getElementById('room-container');
-                box.innerHTML = '';
+                const box = document.getElementById('room-container'); box.innerHTML = '';
                 const rooms = snap.val();
                 if(!rooms) { box.innerHTML = '<p style="color:#444; padding:20px;">검색된 영지가 없습니다.</p>'; return; }
                 Object.keys(rooms).forEach(id => {
                     const r = rooms[id];
-                    const div = document.createElement('div');
-                    div.style = 'padding:15px; border-bottom:1px solid #222; cursor:pointer; font-size:0.9rem; display:flex; justify-content:space-between;';
-                    div.innerHTML = `<span>🏰 ${r.title}</span><span style="color:var(--gold)">${Object.keys(r.players).length}인</span>`;
-                    div.onclick = () => joinRealm(id, r.password);
-                    box.appendChild(div);
+                    box.innerHTML += `<div style="padding:15px; border-bottom:1px solid #222; cursor:pointer; font-size:0.9rem; display:flex; justify-content:space-between;" onclick="joinRealm('${id}', '${r.password}')"><span>🏰 ${r.title}</span><span style="color:var(--gold)">${Object.keys(r.players).length}인</span></div>`;
                 });
             });
         }
         refreshLobby();
 
         function requestCreate() {
-            if(document.getElementById('admin-code').value !== ACCESS_KEY) return alert("올바른 비밀 키가 필요합니다.");
-            if(!document.getElementById('user-name').value) return alert("성함을 입력하소서.");
+            if(document.getElementById('admin-code').value !== ACCESS_KEY) return alert("비밀 키 오류");
+            if(!document.getElementById('user-name').value) return alert("성함 입력");
             document.getElementById('create-modal').style.display = 'flex';
         }
 
         function confirmCreate() {
-            const t = document.getElementById('room-title').value;
-            const p = document.getElementById('room-pass').value;
+            const t = document.getElementById('room-title').value; const p = document.getElementById('room-pass').value;
             if(!t || !p) return;
-            myName = document.getElementById('user-name').value;
-            currentRid = 'realm_' + Date.now();
-            amIHost = true;
-            rtdb.ref('rooms/' + currentRid).set({
-                host: myUID, title: t, password: p, status: 'waiting',
-                players: { [myUID]: { name: myName, cards: [], rank: 1 } },
-                turnOrder: [myUID], turnIndex: 0, tableCards: [], lastMove: { val: 14, count: 0, owner: "" }, passCount: 0, revTrigger: false
-            }).then(initEmpire);
+            myName = document.getElementById('user-name').value; currentRid = 'r_' + Date.now(); amIHost = true;
+            rtdb.ref('rooms/' + currentRid).set({ host: myUID, title: t, password: p, status: 'waiting', players: { [myUID]: { name: myName, cards: [], rank: 1 } }, turnOrder: [myUID], turnIndex: 0, tableCards: [], lastMove: { val: 14, count: 0, owner: "" }, passCount: 0, revTrigger: false }).then(initEmpire);
         }
 
         function joinRealm(id, pw) {
-            const input = prompt("영지 암호를 입력하소서.");
-            if(input !== pw) return alert("접근이 거부되었습니다.");
+            const input = prompt("암호 입력하소서.");
+            if(input !== pw) return alert("거부됨");
             myName = document.getElementById('user-name').value;
-            if(!myName) return alert("성함을 먼저 입력하소서.");
+            if(!myName) return alert("성함 필수");
             currentRid = id;
             rtdb.ref(`rooms/${id}/players/${myUID}`).set({ name: myName, cards: [], rank: 99 });
             rtdb.ref(`rooms/${id}/turnOrder`).once('value', s => {
-                let o = s.val() || []; o.push(myUID);
-                rtdb.ref(`rooms/${id}/turnOrder`).set(o);
+                let o = s.val() || []; o.push(myUID); rtdb.ref(`rooms/${id}/turnOrder`).set(o);
             });
             initEmpire();
         }
 
-        // [게임 코어 엔진]
+        // [게임 엔진]
         function initiateGame() {
             let deck = [];
             for(let i=1; i<=12; i++) { for(let j=0; j<i; j++) deck.push(i); }
             deck.push(13, 13); deck.sort(() => Math.random() - 0.5);
-
             let ids = gameData.turnOrder;
             ids.forEach(id => gameData.players[id].cards = []);
-            let p = 0;
-            while(deck.length > 0) { gameData.players[ids[p % ids.length]].cards.push(deck.pop()); p++; }
+            let p = 0; while(deck.length > 0) { gameData.players[ids[p % ids.length]].cards.push(deck.pop()); p++; }
 
             if(!gameData.revTrigger && gameData.status !== 'waiting') {
-                const d = ids[0], n = ids[ids.length-1];
-                gameData.players[d].cards.sort((a,b)=>b-a);
-                gameData.players[n].cards.sort((a,b)=>a-b);
-                const tax = gameData.players[n].cards.splice(0,2);
-                const gift = gameData.players[d].cards.splice(0,2);
-                gameData.players[d].cards.push(...tax);
-                gameData.players[n].cards.push(...gift);
-                postLog("CROWN", "세금 징수와 하사가 완료되었습니다.", "color:var(--gold)");
+                const dal = ids[0], pea = ids[ids.length-1]; gameData.players[dal].cards.sort((a,b)=>b-a); gameData.players[pea].cards.sort((a,b)=>a-b);
+                const tax = gameData.players[pea].cards.splice(0,2); const gift = gameData.players[dal].cards.splice(0,2);
+                gameData.players[dal].cards.push(...tax); gameData.players[pea].cards.push(...gift);
+                postLog("CROWN", "세금 및 하사 완료", "color:var(--gold)");
             }
-
-            gameData.status = 'playing'; gameData.turnIndex = 0; gameData.tableCards = [];
-            gameData.lastMove = { val: 14, count: 0, owner: "" }; gameData.passCount = 0; gameData.revTrigger = false;
+            gameData.status = 'playing'; gameData.turnIndex = 0; gameData.tableCards = []; gameData.lastMove = { val: 14, count: 0, owner: "" }; gameData.passCount = 0; gameData.revTrigger = false;
             updateDB();
         }
 
-        // [렌더링 및 UI 업데이트]
+        // [🃏 클래식 트럼프 카드 HTML 생성 🃏]
+        function getTrumpCardHTML(v) {
+            const data = RANK_DATA[v] || {ko:"광대", sym:"🃏"};
+            const valStr = v === 13 ? 'J' : v;
+            
+            return `
+                <div class="card-trump-layout">
+                    <div class="corner-info top-left">
+                        <div class="corner-val">${valStr}</div>
+                        <div class="corner-rank">${data.ko}</div>
+                    </div>
+                    
+                    <div class="center-symbol">${data.sym}</div>
+                    
+                    <div class="corner-info bot-right" style="transform: rotate(180deg);">
+                        <div class="corner-val">${valStr}</div>
+                        <div class="corner-rank">${data.ko}</div>
+                    </div>
+                </div>`;
+        }
+
+        // [UI 렌더링]
         function draw() {
             const order = gameData.turnOrder || [];
-            const pList = document.getElementById('player-board');
-            pList.innerHTML = '';
+            const pList = document.getElementById('player-board'); pList.innerHTML = '';
             order.forEach((id, i) => {
                 const p = gameData.players[id];
-                pList.innerHTML += `
-                    <div class="p-entry ${gameData.turnIndex===i?'active-turn':''}">
-                        <div class="p-info"><b>${p.name}</b><span>${RANK_NAMES[i+1]}</span></div>
-                        <div style="font-size:0.75rem; opacity:0.6;">${p.cards.length}P</div>
-                    </div>`;
+                pList.innerHTML += `<div class="p-entry ${gameData.turnIndex===i?'active-turn':''}">
+                    <div class="p-info"><b>${p.name}</b><span>${RANK_DATA[i+1].sym} ${RANK_DATA[i+1].ko}</span></div>
+                    <div style="font-size:0.75rem; opacity:0.6;">${p.cards.length}P</div></div>`;
             });
 
-            const slider = document.getElementById('hand-slider');
-            slider.innerHTML = '';
+            const slider = document.getElementById('hand-slider'); slider.innerHTML = '';
             const cards = (gameData.players[myUID]?.cards || []).sort((a,b)=>a-b);
             cards.forEach((v, i) => {
                 const c = document.createElement('div');
                 c.className = `game-card ${selectedIdxs.includes(i)?'selected':''}`;
-                c.innerHTML = `<div class="val">${v===13?'J':v}</div><div class="sub">${RANK_NAMES[v]}</div>`;
+                c.innerHTML = getTrumpCardHTML(v); // 트럼프 디자인 적용
                 c.onclick = () => {
                     if(order[gameData.turnIndex] !== myUID) return;
                     if(selectedIdxs.length > 0) {
@@ -334,131 +354,72 @@
                         for(let idx of selectedIdxs) if(cards[idx] !== 13) base = cards[idx];
                         if(v !== base && v !== 13 && base !== 13) selectedIdxs = [];
                     }
-                    const pos = selectedIdxs.indexOf(i);
-                    if(pos > -1) selectedIdxs.splice(pos, 1); else selectedIdxs.push(i);
+                    const pos = selectedIdxs.indexOf(i); if(pos > -1) selectedIdxs.splice(pos, 1); else selectedIdxs.push(i);
                     draw();
                 };
                 slider.appendChild(c);
             });
 
-            const table = document.getElementById('on-table');
-            table.innerHTML = '';
+            const table = document.getElementById('on-table'); table.innerHTML = '';
             (gameData.tableCards || []).forEach(v => {
-                table.innerHTML += `<div class="game-card" style="margin:0; transform:none;"><div class="val">${v===13?'J':v}</div><div class="sub">${RANK_NAMES[v]}</div></div>`;
+                table.innerHTML += `<div class="game-card" style="margin:0; transform:none;">${getTrumpCardHTML(v)}</div>`;
             });
 
-            const isMyTurn = order[gameData.turnIndex] === myUID;
-            document.getElementById('play-actions').style.display = (isMyTurn && gameData.status==='playing') ? 'flex' : 'none';
+            const myTurn = order[gameData.turnIndex] === myUID;
+            document.getElementById('play-actions').style.display = (myTurn && gameData.status==='playing') ? 'flex' : 'none';
             document.getElementById('rev-action').style.display = (cards.filter(x=>x===13).length===2) ? 'block' : 'none';
             document.getElementById('host-controls').style.display = (amIHost && gameData.status!=='playing') ? 'block' : 'none';
-            document.getElementById('status-line').innerText = isMyTurn ? "★ YOUR COMMAND ★" : `${gameData.players[order[gameData.turnIndex]]?.name} 정세 판단 중...`;
+            document.getElementById('status-line').innerText = myTurn ? "★ YOUR TURN ★" : `${gameData.players[order[gameData.turnIndex]]?.name}의 턴...`;
 
-            if(isSolo && !isMyTurn && gameData.status==='playing') setTimeout(npcAI, 1200);
+            if(isSolo && !myTurn && gameData.status==='playing') setTimeout(npcAI, 1200);
         }
 
         // [액션 로직]
         function submitMove() {
-            const h = gameData.players[myUID].cards.sort((a,b)=>a-b);
-            if(selectedIdxs.length === 0) return;
-            let v = 13;
-            for(let i of selectedIdxs) if(h[i] !== 13) v = h[i];
+            const h = gameData.players[myUID].cards.sort((a,b)=>a-b); if(selectedIdxs.length === 0) return;
+            let v = 13; for(let i of selectedIdxs) if(h[i] !== 13) v = h[i];
             const c = selectedIdxs.length;
-
             if(gameData.lastMove.owner === "" || (v < gameData.lastMove.val && c === gameData.lastMove.count)) {
-                postLog(myName, `${RANK_NAMES[v]} ${c}장 출격`);
+                postLog(myName, `출격: ${RANK_DATA[v].ko} x${c}`);
                 selectedIdxs.sort((a,b)=>b-a).forEach(i => h.splice(i, 1));
-                gameData.lastMove = { val: v, count: c, owner: myUID };
-                gameData.tableCards = Array(c).fill(v);
-                gameData.passCount = 0; selectedIdxs = [];
+                gameData.lastMove = { val: v, count: c, owner: myUID }; gameData.tableCards = Array(c).fill(v); gameData.passCount = 0; selectedIdxs = [];
                 if(h.length === 0) { gameData.status = 'waiting'; postLog("🎉 승리", `${myName} 정복 완료!`); }
                 nextTurn();
-            } else alert("조건 불충분: 더 높은 계급 혹은 동일한 장수여야 합니다.");
+            } else alert("낼 수 없습니다.");
         }
 
-        function skipTurn() {
-            postLog(myName, "패스(재정비)");
-            gameData.passCount++;
-            if(gameData.passCount >= gameData.turnOrder.length - 1) {
-                gameData.tableCards = []; gameData.lastMove = { val: 14, count: 0, owner: "" }; gameData.passCount = 0;
-                postLog("SYSTEM", "판이 초기화되었습니다.");
-            }
-            nextTurn();
-        }
-
-        function triggerRevolution() {
-            postLog("🔥 혁명", "체제 전복! 이번 판의 세금이 면제됩니다.");
-            gameData.revTrigger = true; updateDB();
-        }
+        function skipTurn() { postLog(myName, "패스"); gameData.passCount++; if(gameData.passCount >= gameData.turnOrder.length - 1) { gameData.tableCards = []; gameData.lastMove = { val: 14, count: 0, owner: "" }; gameData.passCount = 0; } nextTurn(); }
+        function triggerRevolution() { postLog("🔥 혁명", "체제 전복!"); gameData.revTrigger = true; updateDB(); }
 
         function npcAI() {
-            const nid = gameData.turnOrder[gameData.turnIndex];
-            const h = gameData.players[nid].cards.sort((a,b)=>a-b);
-            const l = gameData.lastMove;
-            let move = [];
-
-            if(l.owner === "") {
-                const target = h[h.length-1];
-                move = h.filter(x => x === target);
-            } else {
-                for(let v=1; v<l.val; v++) {
-                    const m = h.filter(x => x === v || x === 13);
-                    if(m.length >= l.count) { move = m.slice(0, l.count); break; }
-                }
-            }
-
+            const nid = gameData.turnOrder[gameData.turnIndex]; const h = gameData.players[nid].cards.sort((a,b)=>a-b); const l = gameData.lastMove; let move = [];
+            if(l.owner === "") { const target = h[h.length-1]; move = h.filter(x => x === target); }
+            else { for(let v=1; v<l.val; v++) { const m = h.filter(x => x === v || x === 13); if(m.length >= l.count) { move = m.slice(0, l.count); break; } } }
             if(move.length > 0) {
-                const v = move.find(x=>x!==13) || 13;
-                move.forEach(m => h.splice(h.indexOf(m), 1));
-                gameData.lastMove = { val: v, count: move.length, owner: nid };
-                gameData.tableCards = move; gameData.passCount = 0;
-                postLog(gameData.players[nid].name, `${RANK_NAMES[v]} ${move.length}장 출격`);
+                const v = move.find(x=>x!==13) || 13; move.forEach(m => h.splice(h.indexOf(m), 1));
+                gameData.lastMove = { val: v, count: move.length, owner: nid }; gameData.tableCards = move; gameData.passCount = 0;
+                postLog(gameData.players[nid].name, `출격: ${RANK_DATA[v].ko} x${move.length}`);
                 if(h.length === 0) gameData.status = 'waiting';
             } else {
                 gameData.passCount++; postLog(gameData.players[nid].name, "패스");
-                if(gameData.passCount >= gameData.turnOrder.length - 1) {
-                    gameData.tableCards = []; gameData.lastMove = { val: 14, count: 0, owner: "" }; gameData.passCount = 0;
-                }
+                if(gameData.passCount >= gameData.turnOrder.length - 1) { gameData.tableCards = []; gameData.lastMove = { val: 14, count: 0, owner: "" }; gameData.passCount = 0; }
             }
             nextTurn();
         }
 
-        function postLog(u, m, s="") {
-            const l = document.getElementById('game-chronicle');
-            l.innerHTML += `<div style="${s}">[${u}] ${m}</div>`;
-            l.scrollTop = l.scrollHeight;
-        }
-
+        function postLog(u, m, s="") { const l = document.getElementById('game-chronicle'); l.innerHTML += `<div style="${s}">[${u}] ${m}</div>`; l.scrollTop = l.scrollHeight; }
         function nextTurn() { gameData.turnIndex = (gameData.turnIndex+1)%gameData.turnOrder.length; updateDB(); }
         function updateDB() { if(isSolo) draw(); else rtdb.ref('rooms/'+currentRid).update(gameData); }
         function initEmpire() {
             document.querySelectorAll('.full-overlay').forEach(e => e.style.display='none');
-            rtdb.ref('rooms/'+currentRid).on('value', s => {
-                gameData = s.val(); if(!gameData) return;
-                amIHost = (gameData.host === myUID); draw();
-            });
+            rtdb.ref('rooms/'+currentRid).on('value', s => { gameData = s.val(); if(!state) return; amIHost = (gameData.host === myUID); draw(); });
         }
-
         function launchSoloMode() {
-            myName = document.getElementById('user-name').value || "고독한 영주";
-            isSolo = true; amIHost = true;
-            gameData = {
-                status: 'waiting',
-                players: {
-                    [myUID]: { name: myName, cards: [], rank: 1 },
-                    'ai1': { name: 'AI_PRIOR', cards: [], rank: 4 },
-                    'ai2': { name: 'AI_KNIGHT', cards: [], rank: 5 },
-                    'ai3': { name: 'AI_PEASANT', cards: [], rank: 13 }
-                },
-                turnOrder: [myUID, 'ai1', 'ai2', 'ai3'],
-                turnIndex: 0, tableCards: [], lastMove: { val: 14, count: 0, owner: "" }, passCount: 0, revTrigger: false
-            };
-            document.getElementById('lobby-screen').style.display='none';
-            draw();
+            myName = document.getElementById('user-name').value || "영주"; isSolo = true; amIHost = true;
+            gameData = { status: 'waiting', players: { [myUID]: { name: myName, cards: [], rank: 1 }, 'ai1': { name: 'AI_PRIOR', cards: [], rank: 4 }, 'ai2': { name: 'AI_SQUIRE', cards: [], rank: 6 }, 'ai3': { name: 'AI_PEASANT', cards: [], rank: 13 } }, turnOrder: [myUID, 'ai1', 'ai2', 'ai3'], turnIndex: 0, tableCards: [], lastMove: { val: 14, count: 0, owner: "" }, passCount: 0, revTrigger: false };
+            document.getElementById('lobby-screen').style.display='none'; draw();
         }
-
-        function closeModal() {
-            document.getElementById('create-modal').style.display = 'none';
-        }
+        function closeModal() { document.getElementById('create-modal').style.display = 'none'; }
     </script>
 </body>
 </html>
