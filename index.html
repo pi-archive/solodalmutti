@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Dalmuti: Wide Legacy</title>
+    <title>Dalmuti: Secure Wide</title>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
     <style>
@@ -11,131 +11,137 @@
         
         :root { 
             --gold: #d4af37; --gold-l: #f9e4b7; --dark: #0a0c10; 
-            --panel: rgba(22, 26, 32, 0.8); --accent: #e74c3c; --table: #143324;
-            --safe-area-left: env(safe-area-inset-left);
-            --safe-area-right: env(safe-area-inset-right);
+            --panel: rgba(22, 26, 32, 0.9); --accent: #e74c3c; --table: #143324;
+            --safe-left: env(safe-area-inset-left);
+            --safe-right: env(safe-area-inset-right);
+            --safe-bottom: env(safe-area-inset-bottom);
         }
 
-        /* [기본 레이아웃 - 가로 모드 최적화] */
         * { box-sizing: border-box; outline: none; -webkit-tap-highlight-color: transparent; }
         body { 
             margin: 0; padding: 0; background: var(--dark); color: #eee; 
             font-family: 'Noto Serif KR', serif; display: flex; height: 100vh; width: 100vw; overflow: hidden; 
         }
 
-        /* [배경 및 심미적 요소] */
+        /* [배경 레이어] */
         #bg-canvas {
             position: fixed; inset: 0;
             background: radial-gradient(circle at center, #1a4230 0%, #05070a 100%);
             z-index: -1;
         }
 
-        /* [메인 컨테이너 분할] */
-        #sidebar-left { 
-            width: 20%; min-width: 180px; background: rgba(0,0,0,0.5); 
+        /* [가로 모드 3단 레이아웃] */
+        #side-status { 
+            width: 20%; min-width: 200px; background: rgba(0,0,0,0.6); 
             border-right: 1px solid rgba(212,175,55,0.2); display: flex; flex-direction: column;
-            padding-left: var(--safe-area-left);
+            padding-left: var(--safe-left);
         }
 
-        #arena-center { 
+        #arena-main { 
             flex: 1; display: flex; flex-direction: column; position: relative;
         }
 
-        #sidebar-right { 
-            width: 22%; min-width: 220px; background: rgba(0,0,0,0.5); 
+        #side-log { 
+            width: 22%; min-width: 240px; background: rgba(0,0,0,0.6); 
             border-left: 1px solid rgba(212,175,55,0.2); display: flex; flex-direction: column;
-            padding-right: var(--safe-area-right);
+            padding-right: var(--safe-right);
         }
 
-        /* [로그 영역 - 채팅 제거 버전] */
-        .log-header { 
-            font-family: 'Cinzel'; padding: 15px; color: var(--gold); 
-            font-size: 0.8rem; text-align: center; border-bottom: 1px solid #333; letter-spacing: 2px;
+        /* [공통 헤더 스타일] */
+        .area-header { 
+            font-family: 'Cinzel'; padding: 18px; color: var(--gold); 
+            font-size: 0.85rem; text-align: center; border-bottom: 1px solid #333; letter-spacing: 2px;
+            background: rgba(0,0,0,0.3);
         }
-        #game-log { 
-            flex: 1; padding: 10px; overflow-y: auto; font-size: 0.75rem; color: #bbb; line-height: 1.8;
-            scrollbar-width: none;
-        }
-        #game-log::-webkit-scrollbar { display: none; }
 
-        /* [플레이어 상태창] */
-        .player-list { flex: 1; padding: 10px; overflow-y: auto; }
-        .p-card {
-            padding: 10px; margin-bottom: 8px; border-radius: 8px; background: rgba(255,255,255,0.05);
-            display: flex; justify-content: space-between; align-items: center; border-left: 3px solid transparent;
-            transition: 0.3s;
+        /* [로그창 - 채팅 제외] */
+        #game-chronicle { 
+            flex: 1; padding: 12px; overflow-y: auto; font-size: 0.75rem; color: #ccc; line-height: 2;
+            scrollbar-width: none; mask-image: linear-gradient(to bottom, transparent, black 10%, black 90%, transparent);
         }
-        .p-card.active { border-left-color: var(--gold); background: rgba(212,175,55,0.1); }
-        .p-name { font-size: 0.85rem; font-weight: bold; }
-        .p-rank { font-size: 0.7rem; color: var(--gold); }
+        #game-chronicle::-webkit-scrollbar { display: none; }
 
-        /* [중앙 아레나: 테이블] */
-        .table-wrapper {
+        /* [플레이어 리스트] */
+        .p-list-container { flex: 1; padding: 12px; overflow-y: auto; }
+        .p-entry {
+            padding: 12px; margin-bottom: 10px; border-radius: 12px; background: rgba(255,255,255,0.03);
+            display: flex; justify-content: space-between; align-items: center; border: 1px solid transparent;
+            transition: 0.4s;
+        }
+        .p-entry.active-turn { 
+            border-color: var(--gold); background: rgba(212,175,55,0.15); 
+            box-shadow: 0 0 15px rgba(212,175,55,0.1); transform: scale(1.02);
+        }
+        .p-info b { font-size: 0.9rem; display: block; }
+        .p-info span { font-size: 0.7rem; color: var(--gold); font-family: 'Cinzel'; }
+
+        /* [중앙 테이블] */
+        .table-view {
             flex: 1; display: flex; align-items: center; justify-content: center; position: relative;
         }
-        .main-table {
-            width: 70vh; height: 70vh; max-width: 80%; max-height: 80%;
-            border: 15px solid #2a1a10; border-radius: 50%; background: var(--table);
-            box-shadow: inset 0 0 50px #000, 0 20px 50px rgba(0,0,0,0.5);
+        .royal-table {
+            width: 75vh; height: 75vh; max-width: 85%; max-height: 85%;
+            border: 18px solid #2a1a10; border-radius: 50%; background: var(--table);
+            box-shadow: inset 0 0 80px #000, 0 30px 60px rgba(0,0,0,0.6);
             display: flex; align-items: center; justify-content: center;
         }
 
         /* [하단 카드 독] */
-        #hand-container {
-            height: 140px; background: rgba(0,0,0,0.8); display: flex; align-items: center;
-            padding: 0 20px; position: relative; border-top: 1px solid #333;
+        #hand-dock {
+            height: 160px; background: linear-gradient(to top, #000, transparent); 
+            display: flex; flex-direction: column; align-items: center;
+            padding-bottom: var(--safe-bottom); position: relative;
         }
-        #hand {
-            display: flex; gap: -30px; /* 카드 겹침 효과 */
-            overflow-x: auto; padding: 20px 50px; scrollbar-width: none;
+        #hand-slider {
+            display: flex; gap: -40px; overflow-x: auto; width: 100%;
+            padding: 20px 100px; scrollbar-width: none; justify-content: center;
         }
-        #hand::-webkit-scrollbar { display: none; }
+        #hand-slider::-webkit-scrollbar { display: none; }
 
-        .card {
-            min-width: 70px; height: 100px; background: #fff; color: #000; border-radius: 6px;
-            flex-shrink: 0; margin-left: -35px; transition: 0.2s; position: relative;
-            display: flex; flex-direction: column; justify-content: space-between; padding: 5px;
-            box-shadow: 2px 0 10px rgba(0,0,0,0.3); font-weight: 900;
+        .game-card {
+            min-width: 80px; height: 115px; background: #fff; color: #000; border-radius: 8px;
+            flex-shrink: 0; margin-left: -40px; transition: 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+            display: flex; flex-direction: column; justify-content: space-between; padding: 8px;
+            box-shadow: 4px 0 15px rgba(0,0,0,0.4); font-weight: 900; position: relative;
         }
-        .card:first-child { margin-left: 0; }
-        .card.selected { transform: translateY(-25px); border: 3px solid var(--gold); z-index: 100; }
-        .card .v { font-size: 1.1rem; font-family: 'Cinzel'; }
-        .card .t { font-size: 0.5rem; text-align: center; color: var(--accent); }
+        .game-card:first-child { margin-left: 0; }
+        .game-card.selected { transform: translateY(-35px) rotate(-2deg); border: 4px solid var(--gold); z-index: 100; box-shadow: 0 10px 30px var(--gold); }
+        .game-card .val { font-size: 1.4rem; font-family: 'Cinzel'; line-height: 1; }
+        .game-card .sub { font-size: 0.6rem; text-align: center; color: var(--accent); border-top: 1px solid #eee; }
 
-        /* [액션 버튼] */
-        .action-bar {
-            position: absolute; top: -50px; left: 50%; transform: translateX(-50%);
-            display: flex; gap: 15px; z-index: 200;
+        /* [컨트롤 버튼] */
+        .btn-group {
+            position: absolute; top: -60px; display: flex; gap: 12px; z-index: 300;
         }
-        .btn {
-            padding: 10px 25px; border-radius: 20px; border: none; font-family: 'Cinzel';
-            font-weight: bold; font-size: 0.9rem; cursor: pointer; transition: 0.2s;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+        .royal-btn {
+            padding: 12px 30px; border-radius: 25px; border: none; font-family: 'Cinzel';
+            font-weight: 900; font-size: 1rem; cursor: pointer; transition: 0.3s;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4);
         }
-        .btn-play { background: var(--gold); color: #000; }
-        .btn-pass { background: #333; color: #fff; }
-        .btn-rev { background: #c0392b; color: #fff; }
+        .btn-confirm { background: var(--gold); color: #000; }
+        .btn-cancel { background: #222; color: #fff; border: 1px solid #444; }
+        .btn-special { background: #900; color: #fff; }
 
-        /* [로비 및 모달] */
-        .overlay { 
-            position: fixed; inset: 0; background: rgba(0,0,0,0.9); 
+        /* [로비 & 보안 모달] */
+        .full-overlay { 
+            position: fixed; inset: 0; background: rgba(0,0,0,0.95); 
             z-index: 1000; display: flex; align-items: center; justify-content: center; 
-            backdrop-filter: blur(10px);
+            backdrop-filter: blur(20px);
         }
-        .modal { 
-            background: #111; padding: 30px; border: 2px solid var(--gold); border-radius: 20px;
-            width: 80%; max-width: 500px; text-align: center;
+        .glass-modal { 
+            background: #111; padding: 40px; border: 1px solid var(--gold); border-radius: 24px;
+            width: 85%; max-width: 550px; text-align: center; box-shadow: 0 0 50px rgba(212,175,55,0.1);
         }
-        input { 
-            width: 100%; padding: 12px; margin: 10px 0; background: #000; border: 1px solid #444; 
-            color: #fff; border-radius: 8px; text-align: center;
+        .input-royal { 
+            width: 100%; padding: 15px; margin: 12px 0; background: #050505; border: 1px solid #333; 
+            color: var(--gold-l); border-radius: 12px; text-align: center; font-size: 1.1rem;
         }
 
-        /* 아이패드 전용 최적화 */
+        /* 패드 환경 최적화 */
         @media (min-width: 1024px) {
-            .card { min-width: 90px; height: 130px; margin-left: -40px; }
-            .p-name { font-size: 1rem; }
-            .log-header { font-size: 1rem; }
+            .game-card { min-width: 100px; height: 145px; margin-left: -50px; }
+            .p-info b { font-size: 1.1rem; }
+            .area-header { font-size: 1.1rem; }
         }
     </style>
 </head>
@@ -143,249 +149,251 @@
 
     <div id="bg-canvas"></div>
 
-    <div id="lobby-screen" class="overlay">
-        <div class="modal">
-            <h1 style="font-family:'Cinzel'; color:var(--gold); font-size:2.5rem; margin-top:0;">DALMUTI</h1>
-            <input type="text" id="nick-input" placeholder="성함을 입력하세요">
-            <input type="password" id="admin-input" placeholder="관리자 코드 (00123)">
-            <div style="display:flex; gap:10px;">
-                <button class="btn btn-play" style="flex:1" onclick="reloadRooms()">목록 갱신</button>
-                <button class="btn btn-pass" style="flex:1" onclick="startNpcGame()">AI 모드</button>
+    <div id="lobby-screen" class="full-overlay">
+        <div class="glass-modal">
+            <h1 style="font-family:'Cinzel'; color:var(--gold); font-size:3rem; margin:0 0 20px 0; letter-spacing:8px;">DALMUTI</h1>
+            <input type="text" id="user-name" class="input-royal" placeholder="기사의 성함을 입력하소서">
+            <input type="password" id="admin-code" class="input-royal" placeholder="SECRET KEY (•••••)">
+            
+            <div style="display:flex; gap:12px; margin-top:10px;">
+                <button class="royal-btn btn-confirm" style="flex:1" onclick="refreshLobby()">🏰 영토 탐색</button>
+                <button class="royal-btn btn-cancel" style="flex:1" onclick="launchSoloMode()">🤖 AI 훈련</button>
             </div>
-            <div id="room-list" style="margin:15px 0; max-height:150px; overflow-y:auto; background:#050505; border-radius:10px;"></div>
-            <button class="btn btn-play" style="width:100%" onclick="openCreate()">새 영토 확장</button>
+            <div id="room-container" style="margin:20px 0; max-height:180px; overflow-y:auto; background:rgba(0,0,0,0.5); border-radius:15px; border:1px solid #222;"></div>
+            <button class="royal-btn btn-confirm" style="width:100%; margin-top:10px;" onclick="requestCreate()">새로운 시대 선포</button>
         </div>
     </div>
 
-    <div id="create-screen" class="overlay" style="display:none;">
-        <div class="modal">
-            <h2 style="font-family:'Cinzel'; color:var(--gold);">NEW EMPIRE</h2>
-            <input type="text" id="new-title" placeholder="방 제목">
-            <input type="password" id="new-pass" placeholder="비밀번호">
-            <button class="btn btn-play" onclick="finalizeCreate()">선포하기</button>
-            <button class="btn btn-pass" onclick="this.parentElement.parentElement.style.display='none'">취소</button>
+    <div id="create-modal" class="full-overlay" style="display:none;">
+        <div class="glass-modal">
+            <h2 style="font-family:'Cinzel'; color:var(--gold);">NEW REALM</h2>
+            <input type="text" id="room-title" class="input-royal" placeholder="영지 이름">
+            <input type="password" id="room-pass" class="input-royal" placeholder="영지 암호">
+            <button class="royal-btn btn-confirm" style="width:100%" onclick="confirmCreate()">건설 시작</button>
+            <button class="royal-btn btn-cancel" style="width:100%; margin-top:10px;" onclick="closeModal()">취소</button>
         </div>
     </div>
 
-    <div id="sidebar-left">
-        <div class="log-header">HIERARCHY</div>
-        <div id="p-list" class="player-list"></div>
-        <div style="padding:10px;">
-            <button class="btn btn-pass" style="width:100%; font-size:0.7rem;" onclick="location.reload()">EXIT</button>
+    <nav id="side-status">
+        <div class="area-header">HIERARCHY</div>
+        <div id="player-board" class="p-list-container"></div>
+        <div style="padding:15px; border-top:1px solid #222;">
+            <button class="royal-btn btn-cancel" style="width:100%; font-size:0.8rem;" onclick="location.reload()">성 탈출</button>
         </div>
-    </div>
+    </nav>
 
-    <main id="arena-center">
-        <div id="turn-display" style="text-align:center; padding:10px; font-family:'Cinzel'; color:var(--gold); letter-spacing:2px; font-size:0.8rem;">
-            WAITING FOR GAME...
+    <main id="arena-main">
+        <div id="status-line" style="text-align:center; padding:15px; font-family:'Cinzel'; color:var(--gold); letter-spacing:3px; font-size:0.9rem; text-shadow:0 0 10px rgba(212,175,55,0.5);">
+            AWAITING THE COURT...
         </div>
         
-        <div class="table-wrapper">
-            <div id="host-zone" style="position:absolute; top:20px; display:none;">
-                <button class="btn btn-play" onclick="startGameEngine()">GAME START</button>
+        <div class="table-view">
+            <div id="host-controls" style="position:absolute; top:30px; display:none;">
+                <button class="royal-btn btn-confirm" onclick="initiateGame()">대관식 시작</button>
             </div>
-            <div class="main-table">
-                <div id="table-cards" style="display:flex; gap:10px;"></div>
+            <div class="royal-table">
+                <div id="on-table" style="display:flex; gap:15px;"></div>
             </div>
         </div>
 
-        <div id="hand-container">
-            <div id="action-bar" class="action-bar" style="display:none;">
-                <button id="rev-btn" class="btn btn-rev" style="display:none;" onclick="execRev()">REVOLUTION</button>
-                <button class="btn btn-play" onclick="playCards()">PLAY</button>
-                <button class="btn btn-pass" onclick="passTurn()">PASS</button>
+        <section id="hand-dock">
+            <div id="play-actions" class="btn-group" style="display:none;">
+                <button id="rev-action" class="btn-special royal-btn" style="display:none;" onclick="triggerRevolution()">🔥 REVOLUTION</button>
+                <button class="royal-btn btn-confirm" onclick="submitMove()">출격</button>
+                <button class="royal-btn btn-cancel" onclick="skipTurn()">패스</button>
             </div>
-            <div id="hand"></div>
-        </div>
+            <div id="hand-slider"></div>
+        </section>
     </main>
 
-    <div id="sidebar-right">
-        <div class="log-header">CHRONICLES</div>
-        <div id="game-log"></div>
-    </div>
+    <aside id="side-log">
+        <div class="area-header">CHRONICLES</div>
+        <div id="game-chronicle"></div>
+    </aside>
 
     <script>
-        const firebaseConfig = {
+        const config = {
             apiKey: "AIzaSyCmoc8BJt81KTfni_hA6FO8w9s_B5yTidc",
             databaseURL: "https://gamee-10378-default-rtdb.firebaseio.com",
             projectId: "gamee-10378"
         };
-        firebase.initializeApp(firebaseConfig);
-        const db = firebase.database();
+        firebase.initializeApp(config);
+        const rtdb = firebase.database();
 
-        const RANKS = ["", "DALMUTI", "L-DALMUTI", "ABBOT", "PRIOR", "KNIGHT", "SQUIRE", "MERCHANT", "YEOMAN", "SHEPHERD", "COOK", "MASON", "SEAMSTRESS", "PEASANT"];
-        const MASTER = "00123";
+        const RANK_NAMES = ["", "DALMUTI", "LESSER DALMUTI", "ABBOT", "PRIOR", "KNIGHT", "SQUIRE", "MERCHANT", "YEOMAN", "SHEPHERD", "COOK", "MASON", "SEAMSTRESS", "PEASANT"];
+        const ACCESS_KEY = "00123";
 
-        let myId = 'm_' + Math.random().toString(36).substr(2, 7);
-        let myName = "", currentRoom = null, isHost = false, selectedIdx = [], state = {}, isNpc = false;
+        let myUID = 'u_' + Math.random().toString(36).substr(2, 8);
+        let myName = "", currentRid = null, amIHost = false, selectedIdxs = [], gameData = {}, isSolo = false;
 
-        // [방 관리]
-        function reloadRooms() {
-            db.ref('rooms').once('value', snap => {
-                const box = document.getElementById('room-list');
+        // [방 관리 로직]
+        function refreshLobby() {
+            rtdb.ref('rooms').once('value', snap => {
+                const box = document.getElementById('room-container');
                 box.innerHTML = '';
                 const rooms = snap.val();
-                if(!rooms) { box.innerHTML = '<p style="font-size:0.7rem; color:#555; padding:10px;">영토가 없습니다.</p>'; return; }
+                if(!rooms) { box.innerHTML = '<p style="color:#444; padding:20px;">검색된 영지가 없습니다.</p>'; return; }
                 Object.keys(rooms).forEach(id => {
                     const r = rooms[id];
-                    const d = document.createElement('div');
-                    d.style.padding = '10px; border-bottom:1px solid #222; cursor:pointer; font-size:0.8rem;';
-                    d.innerHTML = `🏰 ${r.title} (${Object.keys(r.players).length}명)`;
-                    d.onclick = () => joinRoom(id, r.password);
-                    box.appendChild(d);
+                    const div = document.createElement('div');
+                    div.style = 'padding:15px; border-bottom:1px solid #222; cursor:pointer; font-size:0.9rem; display:flex; justify-content:space-between;';
+                    div.innerHTML = `<span>🏰 ${r.title}</span><span style="color:var(--gold)">${Object.keys(r.players).length}인</span>`;
+                    div.onclick = () => joinRealm(id, r.password);
+                    box.appendChild(div);
                 });
             });
         }
-        reloadRooms();
+        refreshLobby();
 
-        function openCreate() {
-            if(document.getElementById('admin-input').value !== MASTER) return alert("권한이 없습니다.");
-            if(!document.getElementById('nick-input').value) return alert("이름을 입력하세요.");
-            document.getElementById('create-screen').style.display = 'flex';
+        function requestCreate() {
+            if(document.getElementById('admin-code').value !== ACCESS_KEY) return alert("올바른 비밀 키가 필요합니다.");
+            if(!document.getElementById('user-name').value) return alert("성함을 입력하소서.");
+            document.getElementById('create-modal').style.display = 'flex';
         }
 
-        function finalizeCreate() {
-            const t = document.getElementById('new-title').value;
-            const p = document.getElementById('new-pass').value;
+        function confirmCreate() {
+            const t = document.getElementById('room-title').value;
+            const p = document.getElementById('room-pass').value;
             if(!t || !p) return;
-            myName = document.getElementById('nick-input').value;
-            currentRoom = 'r_' + Date.now();
-            isHost = true;
-            db.ref('rooms/' + currentRoom).set({
-                host: myId, title: t, password: p, status: 'waiting',
-                players: { [myId]: { name: myName, cards: [], rank: 1 } },
-                turnOrder: [myId], turnIndex: 0, tableCards: [], lastMove: { val: 14, count: 0, owner: "" }, passCount: 0, revTrigger: false
-            }).then(enterGame);
+            myName = document.getElementById('user-name').value;
+            currentRid = 'realm_' + Date.now();
+            amIHost = true;
+            rtdb.ref('rooms/' + currentRid).set({
+                host: myUID, title: t, password: p, status: 'waiting',
+                players: { [myUID]: { name: myName, cards: [], rank: 1 } },
+                turnOrder: [myUID], turnIndex: 0, tableCards: [], lastMove: { val: 14, count: 0, owner: "" }, passCount: 0, revTrigger: false
+            }).then(initEmpire);
         }
 
-        function joinRoom(id, pw) {
-            const inputPw = prompt("비밀번호");
-            if(inputPw !== pw) return alert("틀렸습니다.");
-            myName = document.getElementById('nick-input').value;
-            currentRoom = id;
-            db.ref(`rooms/${id}/players/${myId}`).set({ name: myName, cards: [], rank: 99 });
-            db.ref(`rooms/${id}/turnOrder`).once('value', s => {
-                let o = s.val() || []; o.push(myId);
-                db.ref(`rooms/${id}/turnOrder`).set(o);
+        function joinRealm(id, pw) {
+            const input = prompt("영지 암호를 입력하소서.");
+            if(input !== pw) return alert("접근이 거부되었습니다.");
+            myName = document.getElementById('user-name').value;
+            if(!myName) return alert("성함을 먼저 입력하소서.");
+            currentRid = id;
+            rtdb.ref(`rooms/${id}/players/${myUID}`).set({ name: myName, cards: [], rank: 99 });
+            rtdb.ref(`rooms/${id}/turnOrder`).once('value', s => {
+                let o = s.val() || []; o.push(myUID);
+                rtdb.ref(`rooms/${id}/turnOrder`).set(o);
             });
-            enterGame();
+            initEmpire();
         }
 
-        // [게임 엔진]
-        function startGameEngine() {
-            let d = [];
-            for(let i=1; i<=12; i++) { for(let j=0; j<i; j++) d.push(i); }
-            d.push(13, 13); d.sort(() => Math.random() - 0.5);
+        // [게임 코어 엔진]
+        function initiateGame() {
+            let deck = [];
+            for(let i=1; i<=12; i++) { for(let j=0; j<i; j++) deck.push(i); }
+            deck.push(13, 13); deck.sort(() => Math.random() - 0.5);
 
-            let ids = state.turnOrder;
-            ids.forEach(id => state.players[id].cards = []);
-            let ptr = 0;
-            while(d.length > 0) { state.players[ids[ptr % ids.length]].cards.push(d.pop()); ptr++; }
+            let ids = gameData.turnOrder;
+            ids.forEach(id => gameData.players[id].cards = []);
+            let p = 0;
+            while(deck.length > 0) { gameData.players[ids[p % ids.length]].cards.push(deck.pop()); p++; }
 
-            // 세금 로직
-            if(!state.revTrigger && state.status !== 'waiting') {
-                const dal = ids[0], pea = ids[ids.length-1];
-                state.players[dal].cards.sort((a,b)=>b-a);
-                state.players[pea].cards.sort((a,b)=>a-b);
-                const tax = state.players[pea].cards.splice(0,2);
-                const gift = state.players[dal].cards.splice(0,2);
-                state.players[dal].cards.push(...tax);
-                state.players[pea].cards.push(...gift);
-                addLog("SYSTEM", "TAXATION COMPLETED", "color:var(--gold)");
+            if(!gameData.revTrigger && gameData.status !== 'waiting') {
+                const d = ids[0], n = ids[ids.length-1];
+                gameData.players[d].cards.sort((a,b)=>b-a);
+                gameData.players[n].cards.sort((a,b)=>a-b);
+                const tax = gameData.players[n].cards.splice(0,2);
+                const gift = gameData.players[d].cards.splice(0,2);
+                gameData.players[d].cards.push(...tax);
+                gameData.players[n].cards.push(...gift);
+                postLog("CROWN", "세금 징수와 하사가 완료되었습니다.", "color:var(--gold)");
             }
 
-            state.status = 'playing'; state.turnIndex = 0; state.tableCards = [];
-            state.lastMove = { val: 14, count: 0, owner: "" }; state.passCount = 0; state.revTrigger = false;
-            sync();
+            gameData.status = 'playing'; gameData.turnIndex = 0; gameData.tableCards = [];
+            gameData.lastMove = { val: 14, count: 0, owner: "" }; gameData.passCount = 0; gameData.revTrigger = false;
+            updateDB();
         }
 
-        // [UI 렌더링]
-        function render() {
-            const order = state.turnOrder || [];
-            const pBox = document.getElementById('p-list');
-            pBox.innerHTML = '';
+        // [렌더링 및 UI 업데이트]
+        function draw() {
+            const order = gameData.turnOrder || [];
+            const pList = document.getElementById('player-board');
+            pList.innerHTML = '';
             order.forEach((id, i) => {
-                const p = state.players[id];
-                pBox.innerHTML += `
-                    <div class="p-card ${state.turnIndex===i?'active':''}">
-                        <div class="p-name">${p.name}</div>
-                        <div class="p-rank">${RANKS[i+1]}<br><small>${p.cards.length}P</small></div>
+                const p = gameData.players[id];
+                pList.innerHTML += `
+                    <div class="p-entry ${gameData.turnIndex===i?'active-turn':''}">
+                        <div class="p-info"><b>${p.name}</b><span>${RANK_NAMES[i+1]}</span></div>
+                        <div style="font-size:0.75rem; opacity:0.6;">${p.cards.length}P</div>
                     </div>`;
             });
 
-            const hand = document.getElementById('hand');
-            hand.innerHTML = '';
-            const myCards = (state.players[myId]?.cards || []).sort((a,b)=>a-b);
-            myCards.forEach((v, i) => {
+            const slider = document.getElementById('hand-slider');
+            slider.innerHTML = '';
+            const cards = (gameData.players[myUID]?.cards || []).sort((a,b)=>a-b);
+            cards.forEach((v, i) => {
                 const c = document.createElement('div');
-                c.className = `card ${selectedIdx.includes(i)?'selected':''}`;
-                c.innerHTML = `<div class="v">${v===13?'J':v}</div><div class="t">${RANKS[v]}</div>`;
+                c.className = `game-card ${selectedIdxs.includes(i)?'selected':''}`;
+                c.innerHTML = `<div class="val">${v===13?'J':v}</div><div class="sub">${RANK_NAMES[v]}</div>`;
                 c.onclick = () => {
-                    if(order[state.turnIndex] !== myId) return;
-                    if(selectedIdx.length > 0) {
+                    if(order[gameData.turnIndex] !== myUID) return;
+                    if(selectedIdxs.length > 0) {
                         let base = 13;
-                        for(let idx of selectedIdx) if(myCards[idx] !== 13) base = myCards[idx];
-                        if(v !== base && v !== 13 && base !== 13) selectedIdx = [];
+                        for(let idx of selectedIdxs) if(cards[idx] !== 13) base = cards[idx];
+                        if(v !== base && v !== 13 && base !== 13) selectedIdxs = [];
                     }
-                    const pos = selectedIdx.indexOf(i);
-                    if(pos > -1) selectedIdx.splice(pos, 1); else selectedIdx.push(i);
-                    render();
+                    const pos = selectedIdxs.indexOf(i);
+                    if(pos > -1) selectedIdxs.splice(pos, 1); else selectedIdxs.push(i);
+                    draw();
                 };
-                hand.appendChild(c);
+                slider.appendChild(c);
             });
 
-            const tBox = document.getElementById('table-cards');
-            tBox.innerHTML = '';
-            (state.tableCards || []).forEach(v => {
-                tBox.innerHTML += `<div class="card" style="margin:0; transform:none;"><div class="v">${v===13?'J':v}</div><div class="t">${RANKS[v]}</div></div>`;
+            const table = document.getElementById('on-table');
+            table.innerHTML = '';
+            (gameData.tableCards || []).forEach(v => {
+                table.innerHTML += `<div class="game-card" style="margin:0; transform:none;"><div class="val">${v===13?'J':v}</div><div class="sub">${RANK_NAMES[v]}</div></div>`;
             });
 
-            const myTurn = order[state.turnIndex] === myId;
-            document.getElementById('action-bar').style.display = (myTurn && state.status==='playing') ? 'flex' : 'none';
-            document.getElementById('rev-btn').style.display = (myCards.filter(x=>x===13).length===2) ? 'block' : 'none';
-            document.getElementById('host-zone').style.display = (isHost && state.status!=='playing') ? 'block' : 'none';
-            document.getElementById('turn-display').innerText = myTurn ? "★ YOUR TURN ★" : `${state.players[order[state.turnIndex]]?.name}'S TURN...`;
+            const isMyTurn = order[gameData.turnIndex] === myUID;
+            document.getElementById('play-actions').style.display = (isMyTurn && gameData.status==='playing') ? 'flex' : 'none';
+            document.getElementById('rev-action').style.display = (cards.filter(x=>x===13).length===2) ? 'block' : 'none';
+            document.getElementById('host-controls').style.display = (amIHost && gameData.status!=='playing') ? 'block' : 'none';
+            document.getElementById('status-line').innerText = isMyTurn ? "★ YOUR COMMAND ★" : `${gameData.players[order[gameData.turnIndex]]?.name} 정세 판단 중...`;
 
-            if(isNpc && !myTurn && state.status==='playing') setTimeout(npcMove, 1000);
+            if(isSolo && !isMyTurn && gameData.status==='playing') setTimeout(npcAI, 1200);
         }
 
-        // [플레이 로직]
-        function playCards() {
-            const h = state.players[myId].cards.sort((a,b)=>a-b);
-            if(selectedIdx.length === 0) return;
+        // [액션 로직]
+        function submitMove() {
+            const h = gameData.players[myUID].cards.sort((a,b)=>a-b);
+            if(selectedIdxs.length === 0) return;
             let v = 13;
-            for(let i of selectedIdx) if(h[i] !== 13) v = h[i];
-            const c = selectedIdx.length;
+            for(let i of selectedIdxs) if(h[i] !== 13) v = h[i];
+            const c = selectedIdxs.length;
 
-            if(state.lastMove.owner === "" || (v < state.lastMove.val && c === state.lastMove.count)) {
-                addLog(myName, `PLAYED ${RANKS[v]} x${c}`);
-                selectedIdx.sort((a,b)=>b-a).forEach(i => h.splice(i, 1));
-                state.lastMove = { val: v, count: c, owner: myId };
-                state.tableCards = Array(c).fill(v);
-                state.passCount = 0; selectedIdx = [];
-                if(h.length === 0) { state.status = 'waiting'; addLog("WIN", `${myName} CLEARED!`); }
-                next();
-            } else alert("불가능한 패입니다.");
+            if(gameData.lastMove.owner === "" || (v < gameData.lastMove.val && c === gameData.lastMove.count)) {
+                postLog(myName, `${RANK_NAMES[v]} ${c}장 출격`);
+                selectedIdxs.sort((a,b)=>b-a).forEach(i => h.splice(i, 1));
+                gameData.lastMove = { val: v, count: c, owner: myUID };
+                gameData.tableCards = Array(c).fill(v);
+                gameData.passCount = 0; selectedIdxs = [];
+                if(h.length === 0) { gameData.status = 'waiting'; postLog("🎉 승리", `${myName} 정복 완료!`); }
+                nextTurn();
+            } else alert("조건 불충분: 더 높은 계급 혹은 동일한 장수여야 합니다.");
         }
 
-        function passTurn() {
-            addLog(myName, "PASSED");
-            state.passCount++;
-            if(state.passCount >= state.turnOrder.length - 1) {
-                state.tableCards = []; state.lastMove = { val: 14, count: 0, owner: "" }; state.passCount = 0;
+        function skipTurn() {
+            postLog(myName, "패스(재정비)");
+            gameData.passCount++;
+            if(gameData.passCount >= gameData.turnOrder.length - 1) {
+                gameData.tableCards = []; gameData.lastMove = { val: 14, count: 0, owner: "" }; gameData.passCount = 0;
+                postLog("SYSTEM", "판이 초기화되었습니다.");
             }
-            next();
+            nextTurn();
         }
 
-        function execRev() {
-            addLog("🔥 REV", "REVOLUTION!");
-            state.revTrigger = true; sync();
+        function triggerRevolution() {
+            postLog("🔥 혁명", "체제 전복! 이번 판의 세금이 면제됩니다.");
+            gameData.revTrigger = true; updateDB();
         }
 
-        function npcMove() {
-            const nid = state.turnOrder[state.turnIndex];
-            const h = state.players[nid].cards.sort((a,b)=>a-b);
-            const l = state.lastMove;
+        function npcAI() {
+            const nid = gameData.turnOrder[gameData.turnIndex];
+            const h = gameData.players[nid].cards.sort((a,b)=>a-b);
+            const l = gameData.lastMove;
             let move = [];
 
             if(l.owner === "") {
@@ -401,51 +409,55 @@
             if(move.length > 0) {
                 const v = move.find(x=>x!==13) || 13;
                 move.forEach(m => h.splice(h.indexOf(m), 1));
-                state.lastMove = { val: v, count: move.length, owner: nid };
-                state.tableCards = move; state.passCount = 0;
-                addLog(state.players[nid].name, `PLAYED ${RANKS[v]} x${move.length}`);
-                if(h.length === 0) state.status = 'waiting';
+                gameData.lastMove = { val: v, count: move.length, owner: nid };
+                gameData.tableCards = move; gameData.passCount = 0;
+                postLog(gameData.players[nid].name, `${RANK_NAMES[v]} ${move.length}장 출격`);
+                if(h.length === 0) gameData.status = 'waiting';
             } else {
-                state.passCount++; addLog(state.players[nid].name, "PASS");
-                if(state.passCount >= state.turnOrder.length - 1) {
-                    state.tableCards = []; state.lastMove = { val: 14, count: 0, owner: "" }; state.passCount = 0;
+                gameData.passCount++; postLog(gameData.players[nid].name, "패스");
+                if(gameData.passCount >= gameData.turnOrder.length - 1) {
+                    gameData.tableCards = []; gameData.lastMove = { val: 14, count: 0, owner: "" }; gameData.passCount = 0;
                 }
             }
-            next();
+            nextTurn();
         }
 
-        function addLog(u, m, s="") {
-            const l = document.getElementById('game-log');
+        function postLog(u, m, s="") {
+            const l = document.getElementById('game-chronicle');
             l.innerHTML += `<div style="${s}">[${u}] ${m}</div>`;
             l.scrollTop = l.scrollHeight;
         }
 
-        function next() { state.turnIndex = (state.turnIndex+1)%state.turnOrder.length; sync(); }
-        function sync() { if(isNpc) render(); else db.ref('rooms/'+currentRoom).update(state); }
-        function enterGame() {
-            document.querySelectorAll('.overlay').forEach(e => e.style.display='none');
-            db.ref('rooms/'+currentRoom).on('value', s => {
-                state = s.val(); if(!state) return;
-                isHost = (state.host === myId); render();
+        function nextTurn() { gameData.turnIndex = (gameData.turnIndex+1)%gameData.turnOrder.length; updateDB(); }
+        function updateDB() { if(isSolo) draw(); else rtdb.ref('rooms/'+currentRid).update(gameData); }
+        function initEmpire() {
+            document.querySelectorAll('.full-overlay').forEach(e => e.style.display='none');
+            rtdb.ref('rooms/'+currentRid).on('value', s => {
+                gameData = s.val(); if(!gameData) return;
+                amIHost = (gameData.host === myUID); draw();
             });
         }
 
-        function startNpcGame() {
-            myName = document.getElementById('nick-input').value || "LORD";
-            isNpc = true; isHost = true;
-            state = {
+        function launchSoloMode() {
+            myName = document.getElementById('user-name').value || "고독한 영주";
+            isSolo = true; amIHost = true;
+            gameData = {
                 status: 'waiting',
                 players: {
-                    [myId]: { name: myName, cards: [], rank: 1 },
-                    'n1': { name: 'AI_ABBOT', cards: [], rank: 4 },
-                    'n2': { name: 'AI_SQUIRE', cards: [], rank: 6 },
-                    'n3': { name: 'AI_PEASANT', cards: [], rank: 13 }
+                    [myUID]: { name: myName, cards: [], rank: 1 },
+                    'ai1': { name: 'AI_PRIOR', cards: [], rank: 4 },
+                    'ai2': { name: 'AI_KNIGHT', cards: [], rank: 5 },
+                    'ai3': { name: 'AI_PEASANT', cards: [], rank: 13 }
                 },
-                turnOrder: [myId, 'n1', 'n2', 'n3'],
+                turnOrder: [myUID, 'ai1', 'ai2', 'ai3'],
                 turnIndex: 0, tableCards: [], lastMove: { val: 14, count: 0, owner: "" }, passCount: 0, revTrigger: false
             };
             document.getElementById('lobby-screen').style.display='none';
-            render();
+            draw();
+        }
+
+        function closeModal() {
+            document.getElementById('create-modal').style.display = 'none';
         }
     </script>
 </body>
